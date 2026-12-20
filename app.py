@@ -13,6 +13,13 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-change-in-prod")
 app.teardown_appcontext(close_db)
 
+# Initialize database schema for Gunicorn / Render (where __main__ does not run)
+try:
+    with app.app_context():
+        init_db()
+except Exception as exc:
+    app.logger.warning("init_db() on startup skipped/failed: %s", exc)
+
 
 def get_blocklist_set():
     db = get_db()
@@ -175,4 +182,6 @@ def clear_history():
 
 if __name__ == "__main__":
     init_db()
-    app.run(debug=True)
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
+    port = int(os.environ.get("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port, debug=debug_mode)
