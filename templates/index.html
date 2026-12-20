@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing Website Detection System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Phishing Website Detection System</h1>
+            <p>Analyze URLs with rule-based scoring, risk breakdown, blocklist control, and CSV export.</p>
+        </header>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Total Scans</span>
+                <strong class="stat-value">{{ stats.total }}</strong>
+            </div>
+            <div class="stat-card safe-border">
+                <span class="stat-label">Likely Safe</span>
+                <strong class="stat-value">{{ stats.safe }}</strong>
+            </div>
+            <div class="stat-card warning-border">
+                <span class="stat-label">Potentially Risky</span>
+                <strong class="stat-value">{{ stats.risky }}</strong>
+            </div>
+            <div class="stat-card danger-border">
+                <span class="stat-label">Suspicious</span>
+                <strong class="stat-value">{{ stats.suspicious }}</strong>
+            </div>
+        </section>
+
+        <section class="card">
+            <form method="POST" action="{{ url_for('index') }}" id="scanForm">
+                <label for="url">Enter Website URL:</label>
+                <div class="input-group">
+                    <input
+                        type="text"
+                        id="url"
+                        name="url"
+                        placeholder="https://example.com"
+                        required
+                    >
+                    <button type="submit">Analyze URL</button>
+                </div>
+            </form>
+            {% if error %}
+                <p class="error">{{ error }}</p>
+            {% endif %}
+        </section>
+
+        {% if result %}
+        <section class="card result-card">
+            <h2>Analysis Result</h2>
+            <p><strong>URL:</strong> <span class="mono">{{ result.url }}</span></p>
+            <p>
+                <strong>Status:</strong>
+                <span class="badge {{ 'safe' if result.status == 'Likely Safe' else 'warning' if result.status == 'Potentially Risky' else 'danger' }}">
+                    {{ result.status }}
+                </span>
+                (Risk Score: {{ result.risk_score }}/100)
+            </p>
+            <div class="meter">
+                <div
+                    class="meter-fill {{ 'safe' if result.status == 'Likely Safe' else 'warning' if result.status == 'Potentially Risky' else 'danger' }}"
+                    style="width: {{ result.risk_score }}%;"
+                ></div>
+            </div>
+
+            {% if result.breakdown %}
+            <h3>Score Breakdown</h3>
+            <div class="chips">
+                {% for b in result.breakdown %}
+                    <span class="chip">{{ b.rule }}: +{{ b.points }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <h3>Security Indicators</h3>
+            <ul class="indicators">
+                {% for item in result.indicators %}
+                    <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <div class="history-header">
+                <h2>Scan History</h2>
+                <div class="actions">
+                    <a class="btn-link" href="{{ url_for('export_csv') }}">Export CSV</a>
+                    {% if stats.total > 0 %}
+                    <form method="POST" action="{{ url_for('clear_history') }}">
+                        <button type="submit" class="btn-secondary">Clear History</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            <form method="GET" action="{{ url_for('index') }}" class="filter-bar">
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Search URL in history..."
+                >
+                <select name="status">
+                    {% for opt in ['All', 'Likely Safe', 'Potentially Risky', 'Suspicious'] %}
+                        <option value="{{ opt }}" {% if status_filter == opt %}selected{% endif %}>{{ opt }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn-secondary">Filter</button>
+            </form>
+
+            {% if history %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date &amp; Time</th>
+                            <th>URL</th>
+                            <th>Status</th>
+                            <th>Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in history %}
+                        <tr>
+                            <td>{{ row.scanned_at }}</td>
+                            <td class="mono url-cell" title="{{ row.url }}">{{ row.url }}</td>
+                            <td>
+                                <span class="badge {{ 'safe' if row.status == 'Likely Safe' else 'warning' if row.status == 'Potentially Risky' else 'danger' }}">
+                                    {{ row.status }}
+                                </span>
+                            </td>
+                            <td>{{ row.risk_score }}/100</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+                <p class="muted">No matching scans found.</p>
+            {% endif %}
+        </section>
+
+        <section class="card">
+            <h2>Custom Blocklist</h2>
+            <form method="POST" action="{{ url_for('add_blocklist') }}" class="input-group">
+                <input type="text" name="domain" placeholder="malicious-domain.com" required>
+                <button type="submit">Add Domain</button>
+            </form>
+            {% if blocklist %}
+            <ul class="blocklist">
+                {% for item in blocklist %}
+                <li>
+                    <span class="mono">{{ item.domain }}</span>
+                    <form method="POST" action="{{ url_for('delete_blocklist', item_id=item.id) }}">
+                        <button type="submit" class="btn-small">Remove</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </section>
+    </div>
+</body>
+</html>
