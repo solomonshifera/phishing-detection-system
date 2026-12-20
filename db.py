@@ -1,11 +1,19 @@
+import os
 import sqlite3
 from flask import g
 
-DATABASE = "phishing.db"
+DATABASE = os.environ.get("DB_PATH", "/tmp/phishing.db")
+
+
+def _ensure_parent_dir(db_path):
+    parent = os.path.dirname(db_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
 
 
 def get_db():
     if "db" not in g:
+        _ensure_parent_dir(DATABASE)
         g.db = sqlite3.connect(DATABASE)
         g.db.row_factory = sqlite3.Row
     return g.db
@@ -18,6 +26,7 @@ def close_db(exception=None):
 
 
 def init_db():
+    _ensure_parent_dir(DATABASE)
     with sqlite3.connect(DATABASE) as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS scans (
